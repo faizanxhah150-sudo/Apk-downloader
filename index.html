@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>APK Sharing - Faizan Shah</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <style>
+        :root { --g:#2ecc71; --dg:#27ae60; --lg:#e8f8f5; --w:#fff; --b:#2c3e50; --gr:#ecf0f1; --r:#e74c3c; --dr:#c0392b; --bl:#3498db; --db:#2980b9; }
+        * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',sans-serif; }
+        body { background:var(--g); color:var(--w); min-height:100vh; padding:20px; }
+        .wrap { max-width:900px; margin:0 auto; }
+
+        .hdr { display:flex; align-items:center; justify-content:center; position:relative; margin-bottom:36px; }
+        .hdr-icon { position:absolute; left:0; cursor:pointer; }
+        .hdr-icon:hover { opacity:.8; }
+        h1 { font-size:2.6rem; font-weight:700; text-shadow:2px 2px 5px rgba(0,0,0,.2); }
+
+        .card { background:var(--w); color:var(--b); border-radius:12px; padding:28px; box-shadow:0 8px 28px rgba(0,0,0,.18); margin-bottom:28px; }
+        .card-title { font-size:1.6rem; font-weight:700; margin-bottom:6px; }
+        .card-sub { color:#999; font-size:.9rem; margin-bottom:22px; }
+
+        .pick-btn { display:inline-flex; align-items:center; gap:8px; background:var(--g); color:#fff; padding:13px 28px; border-radius:8px; cursor:pointer; font-size:1rem; font-weight:600; }
+        .pick-btn:hover { background:var(--dg); }
+        #fileInput { display:none; }
+        .chosen { margin-top:10px; font-size:.95rem; color:var(--b); word-break:break-all; }
+
+        .up-btn { display:inline-flex; align-items:center; gap:8px; background:var(--g); color:#fff; border:none; padding:13px 32px; font-size:1rem; font-weight:600; border-radius:8px; cursor:pointer; margin-top:18px; }
+        .up-btn:hover { background:var(--dg); }
+        .up-btn:disabled { background:var(--gr); color:#aaa; cursor:not-allowed; }
+
+        .prog-wrap { width:100%; height:20px; background:var(--gr); border-radius:10px; margin-top:16px; overflow:hidden; display:none; }
+        .prog-bar  { height:100%; background:var(--g); width:0%; transition:width .4s; border-radius:10px; }
+
+        .status { margin-top:14px; padding:13px 16px; border-radius:8px; font-weight:500; font-size:.95rem; display:none; word-break:break-all; }
+        .ok  { background:#d4edda; color:#155724; display:block; }
+        .err { background:#f8d7da; color:#721c24; display:block; }
+        .inf { background:#d1ecf1; color:#0c5460; display:block; }
+
+        .list-title { font-size:1.6rem; font-weight:700; margin-bottom:20px; display:flex; align-items:center; gap:10px; }
+        .file-row { display:flex; justify-content:space-between; align-items:center; padding:14px 8px; border-bottom:1px solid var(--gr); }
+        .file-row:last-child { border-bottom:none; }
+        .file-row:hover { background:var(--lg); border-radius:8px; }
+        .fn { font-weight:600; font-size:1rem; margin-bottom:3px; display:flex; align-items:center; gap:7px; word-break:break-all; }
+        .fm { font-size:.8rem; color:#999; }
+        .row-actions { display:flex; align-items:center; gap:8px; margin-left:14px; flex-shrink:0; }
+        .dl-btn { display:inline-flex; align-items:center; gap:7px; background:var(--g); color:#fff; border:none; padding:9px 18px; border-radius:7px; cursor:pointer; font-size:.9rem; font-weight:600; white-space:nowrap; flex-shrink:0; }
+        .dl-btn:hover { background:var(--dg); }
+        .icon-btn { display:inline-flex; align-items:center; justify-content:center; border:none; width:36px; height:36px; border-radius:7px; cursor:pointer; flex-shrink:0; }
+        .copy-btn { background:var(--bl); }
+        .copy-btn:hover { background:var(--db); }
+        .del-btn { background:var(--r); }
+        .del-btn:hover { background:var(--dr); }
+        .empty { text-align:center; padding:40px; color:#bbb; }
+        .loading { text-align:center; padding:30px; color:#bbb; }
+
+        .modal-ov { display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); align-items:center; justify-content:center; z-index:999; padding:20px; }
+        .modal-ov.show { display:flex; }
+        .modal-box { background:var(--w); color:var(--b); border-radius:12px; padding:26px; width:100%; max-width:360px; box-shadow:0 10px 40px rgba(0,0,0,.3); }
+        .modal-title { font-size:1.2rem; font-weight:700; margin-bottom:6px; }
+        .modal-sub { font-size:.85rem; color:#999; margin-bottom:16px; }
+        .modal-input { width:100%; padding:12px 14px; border:2px solid var(--gr); border-radius:8px; font-size:1rem; letter-spacing:2px; outline:none; }
+        .modal-input:focus { border-color:var(--g); }
+        .modal-err { color:var(--r); font-size:.85rem; margin-top:8px; display:none; }
+        .modal-btns { display:flex; gap:10px; margin-top:18px; }
+        .modal-btn { flex:1; padding:11px; border:none; border-radius:8px; font-weight:600; font-size:.95rem; cursor:pointer; }
+        .modal-ok { background:var(--g); color:#fff; }
+        .modal-ok:hover { background:var(--dg); }
+        .modal-cancel { background:var(--gr); color:var(--b); }
+        .modal-cancel:hover { background:#dfe4e6; }
+
+        .toast { position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(20px); background:var(--b); color:#fff; padding:12px 22px; border-radius:8px; font-size:.9rem; font-weight:500; opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; z-index:1000; max-width:90%; text-align:center; word-break:break-all; }
+        .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+        .back-link { display:inline-flex; align-items:center; gap:6px; color:var(--g); font-weight:600; font-size:.9rem; text-decoration:none; margin-bottom:18px; cursor:pointer; }
+        .back-link:hover { text-decoration:underline; }
+        .single-icon { display:flex; align-items:center; justify-content:center; width:70px; height:70px; background:var(--lg); border-radius:16px; margin-bottom:18px; }
+        .single-name { font-size:1.3rem; font-weight:700; word-break:break-all; margin-bottom:6px; }
+        .single-meta { font-size:.9rem; color:#999; margin-bottom:22px; }
+        .single-dl { display:inline-flex; align-items:center; gap:8px; background:var(--g); color:#fff; border:none; padding:14px 34px; border-radius:8px; cursor:pointer; font-size:1.05rem; font-weight:700; }
+        .single-dl:hover { background:var(--dg); }
+
+        @media(max-width:600px) {
+            h1 { font-size:1.9rem; }
+            .file-row { flex-direction:column; align-items:flex-start; gap:10px; }
+            .row-actions { width:100%; }
+            .dl-btn { flex:1; justify-content:center; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+
+    <div class="hdr">
+        <span class="hdr-icon" id="uploadIcon">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/>
+                <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/>
+            </svg>
+        </span>
+        <h1>Faizan Shah</h1>
+    </div>
+
+    <!-- MAIN VIEW: upload + file list -->
+    <div id="mainView">
+        <div class="card">
+            <div class="card-title">Upload APK File</div>
+            <div class="card-sub">Maximum file size: 10 GB &nbsp;|&nbsp; Only .apk files</div>
+            <label class="pick-btn" for="fileInput">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/>
+                    <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/>
+                </svg>
+                Choose APK File
+            </label>
+            <input type="file" id="fileInput" accept=".apk">
+            <div class="chosen" id="chosen">No file chosen</div>
+            <br>
+            <button class="up-btn" id="uploadBtn" disabled>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/>
+                    <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/>
+                </svg>
+                Upload
+            </button>
+            <div class="prog-wrap" id="progWrap"><div class="prog-bar" id="progBar"></div></div>
+            <div class="status" id="statusBox"></div>
+        </div>
+
+        <div class="card">
+            <div class="list-title">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2ecc71" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>
+                </svg>
+                Uploaded APK Files
+            </div>
+            <div id="filesList"><div class="loading">Loading...</div></div>
+        </div>
+    </div>
+
+    <!-- SINGLE FILE VIEW: shown when opened via a shared copy-link -->
+    <div id="singleView" style="display:none;">
+        <div class="card" style="text-align:center;">
+            <div id="singleContent"><div class="loading">Loading...</div></div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Password modal, shared by Upload and Delete -->
+<div class="modal-ov" id="modalOv">
+    <div class="modal-box">
+        <div class="modal-title" id="modalTitle">Enter Password</div>
+        <div class="modal-sub" id="modalSub">Password is required to continue</div>
+        <input type="password" class="modal-input" id="modalInput" placeholder="Enter password" inputmode="numeric">
+        <div class="modal-err" id="modalErr">Incorrect password, try again.</div>
+        <div class="modal-btns">
+            <button class="modal-btn modal-cancel" id="modalCancelBtn">Cancel</button>
+            <button class="modal-btn modal-ok" id="modalOkBtn">Confirm</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const URL_SB = 'https://xmoqjyazjkrfecnrftkf.supabase.co';
+const KEY_SB = 'sb_publishable_OYNlkah8SNPc4RMpqb5yhg_lY_dPvCb';
+const BUCKET = 'apk-bucket';
+const TABLE  = 'files';
+const APP_PASSWORD = '9359';
+
+const { createClient } = window.supabase;
+const db = createClient(URL_SB, KEY_SB);
+
+const fileInput  = document.getElementById('fileInput');
+const chosenTxt  = document.getElementById('chosen');
+const uploadBtn  = document.getElementById('uploadBtn');
+const progWrap   = document.getElementById('progWrap');
+const progBar    = document.getElementById('progBar');
+const statusBox  = document.getElementById('statusBox');
+const filesList  = document.getElementById('filesList');
+const uploadIcon = document.getElementById('uploadIcon');
+const mainView   = document.getElementById('mainView');
+const singleView = document.getElementById('singleView');
+const singleContent = document.getElementById('singleContent');
+
+const modalOv    = document.getElementById('modalOv');
+const modalTitle = document.getElementById('modalTitle');
+const modalSub   = document.getElementById('modalSub');
+const modalInput = document.getElementById('modalInput');
+const modalErr   = document.getElementById('modalErr');
+const modalOkBtn = document.getElementById('modalOkBtn');
+const modalCancelBtn = document.getElementById('modalCancelBtn');
+const toastEl    = document.getElementById('toast');
+
+uploadIcon.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', onPick);
+uploadBtn.addEventListener('click', () => {
+    askPassword('Password Required', 'Enter password to upload this file', doUpload);
+});
+
+function onPick(e) {
+    clearStatus();
+    const f = e.target.files[0];
+    if (!f) { chosenTxt.textContent = 'No file chosen'; uploadBtn.disabled = true; return; }
+    if (!f.name.toLowerCase().endsWith('.apk')) {
+        chosenTxt.textContent = 'Only .apk files!';
+        uploadBtn.disabled = true;
+        setStatus('Only APK files allowed', 'err'); return;
+    }
+    if (f.size > 10 * 1024 * 1024 * 1024) {
+        chosenTxt.textContent = 'Too large!';
+        uploadBtn.disabled = true;
+        setStatus('File exceeds 10 GB', 'err'); return;
+    }
+    chosenTxt.textContent = f.name;
+    uploadBtn.disabled = false;
+}
+
+async function doUpload() {
+    const f = fileInput.files[0];
+    if (!f) return;
+    lock(true); prog(15); setStatus('Uploading...', 'inf');
+    try {
+        const path = 'apk-files/' + Date.now() + '_' + f.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+
+        const { error: e1 } = await db.storage.from(BUCKET).upload(path, f, {
+            cacheControl: '3600', upsert: false,
+            contentType: 'application/vnd.android.package-archive'
+        });
+        if (e1) throw e1;
+        prog(75);
+
+        const { data: ud } = db.storage.from(BUCKET).getPublicUrl(path);
+
+        const { error: e2 } = await db.from(TABLE).insert([{
+            file_name: f.name, file_path: path,
+            public_url: ud.publicUrl, file_size: f.size
+        }]);
+        if (e2) throw e2;
+
+        prog(100);
+        setStatus('APK uploaded successfully!', 'ok');
+        fileInput.value = ''; chosenTxt.textContent = 'No file chosen'; uploadBtn.disabled = true;
+        setTimeout(() => { prog(0); progWrap.style.display = 'none'; }, 1400);
+        loadFiles();
+    } catch(err) {
+        setStatus('Upload failed: ' + (err.message || err.error_description || JSON.stringify(err)), 'err');
+        prog(0); progWrap.style.display = 'none';
+    } finally { lock(false); }
+}
+
+async function loadFiles() {
+    filesList.innerHTML = '<div class="loading">Loading...</div>';
+    try {
+        const { data, error } = await db.from(TABLE).select('*').order('created_at', { ascending: false });
+        if (error) throw error;
+        if (!data || data.length === 0) {
+            filesList.innerHTML = '<div class="empty">No APK files yet. Upload the first one!</div>';
+            return;
+        }
+        filesList.innerHTML = '';
+        data.forEach(f => {
+            const mb = f.file_size >= 1048576
+                     ? (f.file_size / 1048576).toFixed(2) + ' MB'
+                     : (f.file_size / 1024).toFixed(1) + ' KB';
+            const dt = new Date(f.created_at).toLocaleString('en-PK', {
+                day: '2-digit', month: 'short', year: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            });
+            const row = document.createElement('div');
+            row.className = 'file-row';
+            row.innerHTML =
+                '<div style="flex:1;min-width:0;">' +
+                  '<div class="fn">' +
+                    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2ecc71" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>' +
+                    esc(f.file_name) +
+                  '</div>' +
+                  '<div class="fm">' + mb + ' &nbsp;&bull;&nbsp; ' + dt + '</div>' +
+                '</div>' +
+                '<div class="row-actions">' +
+                  '<button class="icon-btn copy-btn" title="Copy share link" onclick="copyLink(\'' + esc(f.id) + '\')">' +
+                    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>' +
+                  '</button>' +
+                  '<button class="icon-btn del-btn" title="Delete" onclick="requestDelete(\'' + esc(f.id) + '\',\'' + esc(f.file_path) + '\',\'' + esc(f.file_name) + '\')">' +
+                    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>' +
+                  '</button>' +
+                  '<button class="dl-btn" onclick="dl(\'' + esc(f.public_url) + '\',\'' + esc(f.file_name) + '\')">' +
+                    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>' +
+                    'Download' +
+                  '</button>' +
+                '</div>';
+            filesList.appendChild(row);
+        });
+    } catch(err) {
+        filesList.innerHTML = '<div class="err status" style="display:block;margin:0;">Error: ' + (err.message || JSON.stringify(err)) + '</div>';
+    }
+}
+
+function copyLink(id) {
+    const link = window.location.origin + window.location.pathname + '?id=' + encodeURIComponent(id);
+    const finish = (ok) => showToast(ok ? 'Share link copied!' : 'Could not copy link');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(() => finish(true)).catch(() => fallbackCopy(link, finish));
+    } else {
+        fallbackCopy(link, finish);
+    }
+}
+function fallbackCopy(text, cb) {
+    try {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.focus(); ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        cb(ok);
+    } catch(e) { cb(false); }
+}
+
+function requestDelete(id, path, name) {
+    askPassword('Password Required', 'Enter password to delete "' + name + '"', () => doDelete(id, path));
+}
+
+async function doDelete(id, path) {
+    try {
+        const { error: e1 } = await db.storage.from(BUCKET).remove([path]);
+        if (e1) throw e1;
+        const { error: e2 } = await db.from(TABLE).delete().eq('id', id);
+        if (e2) throw e2;
+        showToast('File deleted successfully');
+        loadFiles();
+    } catch(err) {
+        showToast('Delete failed: ' + (err.message || JSON.stringify(err)));
+    }
+}
+
+function dl(url, name) {
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.target = '_blank';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+function lock(s) { uploadBtn.disabled = s; fileInput.disabled = s; }
+function prog(p)  { progWrap.style.display = p > 0 ? 'block' : 'none'; progBar.style.width = p + '%'; }
+function setStatus(msg, cls) { statusBox.textContent = msg; statusBox.className = 'status ' + cls; }
+function clearStatus() { statusBox.textContent = ''; statusBox.className = 'status'; }
+function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+                    .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+/* ---------- Password modal ---------- */
+let modalAction = null;
+function askPassword(title, sub, onOk) {
+    modalTitle.textContent = title;
+    modalSub.textContent = sub;
+    modalInput.value = '';
+    modalErr.style.display = 'none';
+    modalAction = onOk;
+    modalOv.classList.add('show');
+    setTimeout(() => modalInput.focus(), 50);
+}
+function closeModal() {
+    modalOv.classList.remove('show');
+    modalAction = null;
+}
+function confirmModal() {
+    if (modalInput.value === APP_PASSWORD) {
+        const action = modalAction;
+        closeModal();
+        if (action) action();
+    } else {
+        modalErr.style.display = 'block';
+        modalInput.value = '';
+        modalInput.focus();
+    }
+}
+modalOkBtn.addEventListener('click', confirmModal);
+modalCancelBtn.addEventListener('click', closeModal);
+modalInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmModal(); });
+modalOv.addEventListener('click', (e) => { if (e.target === modalOv) closeModal(); });
+
+/* ---------- Toast ---------- */
+let toastTimer = null;
+function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+}
+
+/* ---------- Shared single-file link view ---------- */
+async function loadSingleView(id) {
+    mainView.style.display = 'none';
+    singleView.style.display = 'block';
+    try {
+        const { data, error } = await db.from(TABLE).select('*').eq('id', id).single();
+        if (error || !data) throw error || new Error('not found');
+        const mb = data.file_size >= 1048576
+                 ? (data.file_size / 1048576).toFixed(2) + ' MB'
+                 : (data.file_size / 1024).toFixed(1) + ' KB';
+        singleContent.innerHTML =
+            '<a class="back-link" href="' + esc(window.location.pathname) + '">' +
+              '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2ecc71" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>' +
+              'All Files' +
+            '</a>' +
+            '<div class="single-icon">' +
+              '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#2ecc71" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>' +
+            '</div>' +
+            '<div class="single-name">' + esc(data.file_name) + '</div>' +
+            '<div class="single-meta">' + mb + '</div>' +
+            '<button class="single-dl" onclick="dl(\'' + esc(data.public_url) + '\',\'' + esc(data.file_name) + '\')">' +
+              '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>' +
+              'Download' +
+            '</button>';
+    } catch(err) {
+        singleContent.innerHTML =
+            '<a class="back-link" href="' + esc(window.location.pathname) + '">' +
+              '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2ecc71" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>' +
+              'All Files' +
+            '</a>' +
+            '<div class="err status" style="display:block;">This file was not found. It may have been deleted.</div>';
+    }
+}
+
+/* ---------- Init ---------- */
+const sharedId = new URLSearchParams(window.location.search).get('id');
+if (sharedId) {
+    loadSingleView(sharedId);
+} else {
+    loadFiles();
+}
+</script>
+</body>
+</html>
