@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>APK Sharing - Faizan Shah</title>
+    <title>APKs and IPAs Sharing - Faizan Shah</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
     <style>
         :root { --g:#2ecc71; --dg:#27ae60; --lg:#e8f8f5; --w:#fff; --b:#2c3e50; --gr:#ecf0f1; --r:#e74c3c; --dr:#c0392b; --bl:#3498db; --db:#2980b9; }
@@ -104,16 +104,16 @@
     <!-- MAIN VIEW: upload + file list -->
     <div id="mainView">
         <div class="card">
-            <div class="card-title">Upload APK File</div>
-            <div class="card-sub">Maximum file size: 10 GB &nbsp;|&nbsp; Only .apk files</div>
+            <div class="card-title">Upload APKs and IPAs Files</div>
+            <div class="card-sub">Maximum file size: 10 GB &nbsp;|&nbsp; Only .apk and .ipa files</div>
             <label class="pick-btn" for="fileInput">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/>
                     <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/>
                 </svg>
-                Choose APK File
+                Choose APKs and IPAs File
             </label>
-            <input type="file" id="fileInput" accept=".apk">
+            <input type="file" id="fileInput" accept=".apk,.ipa">
             <div class="chosen" id="chosen">No file chosen</div>
             <br>
             <button class="up-btn" id="uploadBtn" disabled>
@@ -132,7 +132,7 @@
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2ecc71" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>
                 </svg>
-                Uploaded APK Files
+                Uploaded APKs and IPAs Files
             </div>
             <div id="filesList"><div class="loading">Loading...</div></div>
         </div>
@@ -204,10 +204,10 @@ function onPick(e) {
     clearStatus();
     const f = e.target.files[0];
     if (!f) { chosenTxt.textContent = 'No file chosen'; uploadBtn.disabled = true; return; }
-    if (!f.name.toLowerCase().endsWith('.apk')) {
-        chosenTxt.textContent = 'Only .apk files!';
+    if (!/\.(apk|ipa)$/i.test(f.name)) {
+        chosenTxt.textContent = 'Only .apk and .ipa files!';
         uploadBtn.disabled = true;
-        setStatus('Only APK files allowed', 'err'); return;
+        setStatus('Only APK and IPA files allowed', 'err'); return;
     }
     if (f.size > 10 * 1024 * 1024 * 1024) {
         chosenTxt.textContent = 'Too large!';
@@ -227,7 +227,7 @@ async function doUpload() {
 
         const { error: e1 } = await db.storage.from(BUCKET).upload(path, f, {
             cacheControl: '3600', upsert: false,
-            contentType: 'application/vnd.android.package-archive'
+            contentType: f.name.toLowerCase().endsWith('.ipa') ? 'application/octet-stream' : 'application/vnd.android.package-archive'
         });
         if (e1) throw e1;
         prog(75);
@@ -241,7 +241,7 @@ async function doUpload() {
         if (e2) throw e2;
 
         prog(100);
-        setStatus('APK uploaded successfully!', 'ok');
+        setStatus('File uploaded successfully!', 'ok');
         fileInput.value = ''; chosenTxt.textContent = 'No file chosen'; uploadBtn.disabled = true;
         setTimeout(() => { prog(0); progWrap.style.display = 'none'; }, 1400);
         loadFiles();
@@ -257,7 +257,7 @@ async function loadFiles() {
         const { data, error } = await db.from(TABLE).select('*').order('created_at', { ascending: false });
         if (error) throw error;
         if (!data || data.length === 0) {
-            filesList.innerHTML = '<div class="empty">No APK files yet. Upload the first one!</div>';
+            filesList.innerHTML = '<div class="empty">No APKs and IPAs files yet. Upload the first one!</div>';
             return;
         }
         filesList.innerHTML = '';
